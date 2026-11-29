@@ -29,8 +29,7 @@ class Store:
         self.db.executescript(SCHEMA)
         self._reconcile_jsonl()
         self.jsonl = open(self.out / "events.jsonl", "a", encoding="utf-8")
-        self.pending_lines = []
-        self.pending_crops = []
+        
 
         self.log = logging.getLogger(f"vcount.{self.out.resolve()}")
         self.log.setLevel(logging.INFO)
@@ -81,6 +80,7 @@ class Store:
         self.db.commit()
         return cur.lastrowid
 
+    
     def add_event(self, ev):
         t = round(float(ev.video_time_s), 2)
         bbox = [int(round(v)) for v in ev.bbox]
@@ -88,31 +88,52 @@ class Store:
         rel = f"logs/{folder}/{datetime.now():%Y-%m-%d}/{ev.face_id}_{ev.event}_{t:.2f}.jpg"
         path = self.out / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.pending_crops.append((path, ev.crop))
 
-        self.db.execute(
-            "INSERT INTO events(face_id, event, video_time_s, x1, y1, x2, y2, crop, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (ev.face_id, ev.event, t, *bbox, rel, now_iso()),
+        # Save and verify the crop BEFORE committing its database row.
+        if not cv2.imwrite(str(path), ev.crop, [cv2.IMWRITE_JPEG_QUALITY, 90]):
+            raise IOError(f"Could not save face crop: {path}")
+
+        if cv2.imread(str(path)) is None:
+            raise IOError(f"Saved face crop cannot be decoded: {path}")
+
+        line = {
+            "face_id": ev.face_id,
+            "event": ev.event,
+            "video_time_s": t,
+            "bbox": bbox,
+            "crop": rel,
+        }
+
+        try:
+            self.db.execute(
+                "INSERT INTO events(face_id, event, video_time_s, x1, y1, x2, y2, crop, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (ev.face_id, ev.event, t, *bbox, rel, now_iso()),
+            )
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+
+        # Append the JSONL record after the database commit.
+        self.jsonl.write(json.dumps(line) + "\n")
+        self.jsonl.flush()
+        os.fsync(self.jsonl.fileno())
+
+        self.log.info(
+            "t=%.2f %s face_id=%d bbox=%s crop=%s",
+            t, ev.event, ev.face_id, bbox, rel
         )
-        self.db.commit()
-        line = {"face_id": ev.face_id, "event": ev.event, "video_time_s": t, "bbox": bbox, "crop": rel}
-        self.pending_lines.append(json.dumps(line))
-        self.log.info("t=%.2f %s face_id=%d bbox=%s crop=%s", t, ev.event, ev.face_id, bbox, rel)
 
     def flush(self):
-        """Commit this frame's rows, append their events.jsonl lines, then save the crops."""
+        """Ensure pending database and JSONL writes are flushed."""
         if self.db.in_transaction:
             self.db.commit()
-        if self.pending_lines:
-            self.jsonl.write("".join(line + "\n" for line in self.pending_lines))
-            self.jsonl.flush()
-            os.fsync(self.jsonl.fileno())
-            self.pending_lines = []
-        for path, crop in self.pending_crops:
-            cv2.imwrite(str(path), crop, [cv2.IMWRITE_JPEG_QUALITY, 90])
-        self.pending_crops = []
+        self.jsonl.flush()
+        os.fsync(self.jsonl.fileno())
 
+
+   
     def close(self):
         self.flush()
         self.db.close()
