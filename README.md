@@ -130,8 +130,46 @@ vcount/visits.py        entry and exit logic
 vcount/pipeline.py      the per-frame pipeline and the frame loop
 vcount/store.py         database, events.jsonl, events.log and crops
 ```
+## Performance Optimization
+
+The detector inference session is initialized once during model loading and reused for every detection call instead of creating a new ONNX Runtime session for every frame.
+
+This reduces repeated model initialization overhead while preserving the existing detector model, recognition model, detection logic, and output format.
+
+### Benchmark Comparison
+
+Test video: `record_20250620_190324.mp4`
+
+| Metric | Original | Optimized |
+|---|---:|---:|
+| Processing speed | 3.50 FPS | 4.85 FPS |
+| Real-time factor | 0.14x | 0.19x |
+| CPU usage | 8.97 cores | 11.46 cores |
+| Peak memory | 908 MB | 893 MB |
+| Unique visitors | 3 | 3 |
+| Events | 6 | 6 |
+
+- Speed improvement: approximately 39% (1.39x).
+- All 6 baseline events matched within 0.25 seconds.
+- Output validation: PASS.
+
+See [RESULTS.md](RESULTS.md) for the detailed benchmark comparison.
+
+### Hardware and Runtime
+
+- Execution provider: ONNX Runtime CPUExecutionProvider.
+- GPU: Not used.
+- CPU: 12 logical cores reported by the evaluation environment.
+- Peak memory: 893 MB during the optimized benchmark.
+- Average CPU usage: 11.46 cores during the optimized benchmark.
+
+### Final Configuration
+
+The optimized benchmark was executed using the existing `config.json` settings. The detector session reuse optimization was implemented without changing the model weights or detection configuration.
 
 ## Model licences
 
 - `w600k_mbf.onnx` (InsightFace `buffalo_s`): InsightFace's pretrained models are available for **non-commercial research purposes only**. See https://github.com/deepinsight/insightface#license.
 - `yolov8n-face.onnx`: YOLOv8-face by derronqi (https://github.com/derronqi/yolov8-face), GPL-3.0, built on Ultralytics YOLOv8 (AGPL-3.0). The ONNX export comes from https://github.com/hpc203/yolov8-face-landmarks-opencv-dnn.
+
+This project is a part of a hackathon run by https://katomaran.com
