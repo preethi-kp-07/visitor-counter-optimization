@@ -9,6 +9,9 @@ out/
 out_baseline/
 out_optimized/
 logs/
+out_crash_test/
+out_final/
+out_validation/
 
 # Dataset videos
 data/Video Datasets/
