@@ -142,16 +142,19 @@ Test video: `record_20250620_190324.mp4`
 
 | Metric | Original | Optimized |
 |---|---:|---:|
-| Processing speed | 3.50 FPS | 4.85 FPS |
-| Real-time factor | 0.14x | 0.19x |
-| CPU usage | 8.97 cores | 11.46 cores |
-| Peak memory | 908 MB | 893 MB |
+| Processing speed | 3.50 FPS | 3.90 FPS |
+| Real-time factor | 0.14x | 0.16x |
+| CPU usage | 8.97 cores | 11.37 cores |
+| Peak memory | 908 MB | 894 MB |
+| Wall time | 431.34 s | 389.97 s |
 | Unique visitors | 3 | 3 |
 | Events | 6 | 6 |
 
-- Speed improvement: approximately 39% (1.39x).
-- All 6 baseline events matched within 0.25 seconds.
+- Speed improvement: approximately 11.4%.
+- Execution time reduced by approximately 9.6%.
+- Peak memory reduced by 14 MB.
 - Output validation: PASS.
+- All 6 baseline events matched within 0.25 seconds in the earlier optimized comparison.
 
 See [RESULTS.md](RESULTS.md) for the detailed benchmark comparison.
 
@@ -160,12 +163,12 @@ See [RESULTS.md](RESULTS.md) for the detailed benchmark comparison.
 - Execution provider: ONNX Runtime CPUExecutionProvider.
 - GPU: Not used.
 - CPU: 12 logical cores reported by the evaluation environment.
-- Peak memory: 893 MB during the optimized benchmark.
-- Average CPU usage: 11.46 cores during the optimized benchmark.
+- Peak memory: 894 MB during the latest optimized benchmark.
+- Average CPU usage: 11.37 cores during the latest optimized benchmark.
 
 ### Final Configuration
 
-The optimized benchmark was executed using the existing `config.json` settings. The detector session reuse optimization was implemented without changing the model weights or detection configuration.
+The latest benchmark was executed using the existing `config.json` settings. The detector session reuse optimization was implemented without changing the model weights or detection configuration.
 
 ## Model licences
 
