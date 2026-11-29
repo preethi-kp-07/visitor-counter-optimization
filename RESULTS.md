@@ -1,59 +1,93 @@
-# Visitor Counter – Performance Optimization Results
+# Visitor Counter Optimization – Benchmark Results
 
-## 1. Objective
+## 1. Overview
 
-The objective was to improve the execution speed of the existing face-based visitor counting pipeline while maintaining visitor recognition and event output correctness.
+This project optimizes the existing face-based visitor counting pipeline while preserving visitor detection, recognition, tracking, entry/exit events, and output consistency.
 
-## 2. Optimization Implemented
+The optimization focuses on reusing the ONNX detector inference session instead of creating a new session for every detection call.
 
-### Reuse ONNX Runtime Detector Session
+## 2. Benchmark Environment
 
-In the original implementation, a new ONNX Runtime inference session was created every time the detector's `detect()` method was called.
+- Execution: CPU only
+- Logical CPU cores: 12
+- GPU: Not used
+- Video: `record_20250620_190324.mp4`
+- Video frames: 1502
+- Video duration: 60 seconds
+- Video frame rate: 25.03 FPS
 
-This caused unnecessary model session initialization overhead.
+## 3. Original vs Optimized Results
 
-The implementation was optimized by:
-- Creating the detector inference session once during model loading.
-- Passing the session to the `Detector` class.
-- Reusing the existing session for every detection call.
-- Reusing the input name stored during initialization.
-
-The existing detection model, model weights, detection logic, and output schema were retained.
-
-## 3. Benchmark Results
-
-**Test video:** `record_20250620_190324.mp4`
-
-**Video duration:** 60 seconds
-
-**Frames:** 1502
-
-| Metric | Original | Optimized |
+| Metric | Original | Latest Optimized |
 |---|---:|---:|
-| Processing speed | 3.50 FPS | 4.85 FPS |
-| Real-time factor | 0.14x | 0.19x |
-| End-to-end time | 431.34 sec | Approximately 310 sec |
-| CPU usage | 8.97 cores | 11.46 cores |
-| Peak memory | 908 MB | 893 MB |
+| Processing speed | 3.50 FPS | 3.90 FPS |
+| Real-time factor | 0.14x | 0.16x |
+| Wall time | 431.34 s | 389.97 s |
+| Peak memory | 908 MB | 894 MB |
 | Unique visitors | 3 | 3 |
 | Events | 6 | 6 |
+| Output validation | PASS | PASS |
 
-**Speed improvement:** 1.39x compared with the original implementation (approximately 39% faster).
+### Performance Improvement
 
-## 4. Output Correctness
+- Processing speed improved by approximately 11.4%.
+- Total execution time reduced by approximately 9.3%.
+- Peak memory usage reduced by 14 MB.
+- All 6 baseline events matched in the earlier optimized comparison within 0.25 seconds.
 
-The optimized implementation passed the evaluation output checks.
+## 4. Optimization Implemented
 
-- All 6 baseline events matched the optimized output within 0.25 seconds.
-- 3 unique visitors were identified.
-- Every entry event had a corresponding exit event.
-- Every event had its crop image, database row, and log entry.
-- Output validation passed.
+### ONNX Detector Session Reuse
 
-## 5. Conclusion
+Previously, the detector created an ONNX Runtime inference session inside every `detect()` call.
 
-Reusing the ONNX Runtime detector session reduced repeated model initialization overhead and improved processing speed from 3.50 FPS to 4.85 FPS on the tested video.
+The optimized implementation creates the detector session once during model initialization and reuses it for subsequent detections.
 
-The evaluation confirmed that all 6 baseline events matched and the output correctness checks passed.
+This avoids repeatedly initializing the inference session and reduces unnecessary overhead.
 
-Further testing on unseen videos is required to evaluate generalization and performance across different recording conditions.
+## 5. Output Correctness Validation
+
+The latest benchmark passed all output checks:
+
+- 6 events generated.
+- 3 unique visitors identified.
+- Every entry has a corresponding exit.
+- Every event has a valid face crop.
+- Every event has a corresponding database row.
+- Every event has a corresponding log entry.
+- No output validation problems were reported.
+
+## 6. Crash Recovery Validation
+
+The crash recovery test was performed using `--kill-after 30`.
+
+The process was forcibly terminated immediately after a database write, without normal cleanup.
+
+The test passed:
+
+- Database rows remained readable.
+- Event records had valid face crops.
+- Events had corresponding database records and log entries.
+- The application successfully reran into the same output directory.
+- Final output validation passed with 6 events and 3 visitors.
+
+## 7. Additional Video Validation
+
+A second video, `record_20250620_184049.mp4`, was tested.
+
+Results:
+
+- 1502 frames processed.
+- 2 unique visitors identified.
+- 4 events generated.
+- Every entry had an exit.
+- Face crops, database rows, and log entries were validated.
+- Output check: PASS.
+
+## 8. Conclusion
+
+The optimized visitor counting pipeline preserves the original output structure and passes normal output validation, crash recovery validation, and additional video validation.
+
+The latest comparable benchmark shows an approximately 11.4% improvement in processing speed and a reduction in execution time and peak memory usage.
+
+The implementation runs using CPU inference without requiring a GPU.
