@@ -1,3 +1,6 @@
+## 🎥 Project Demo Video
+
+**Loom Demo:**(https://www.loom.com/share/bc5af8cf18344f07900a6ceac028f3ef)
 # Visitor Counter
 
 Counts unique visitors in a video file or a live RTSP stream by their faces, and logs when each one enters and leaves.
